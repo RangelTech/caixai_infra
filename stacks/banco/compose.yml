@@ -36,6 +36,7 @@ services:
     networks:
       internal:
         aliases: [postgres]
+      porta: {}   # a rede internal nao tem saida e Docker nao publica porta nela: esta rede so carrega a 5432
     mem_limit: 12g
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -48,3 +49,6 @@ services:
 networks:
   internal:
     external: true
+  porta:
+    name: banco_porta
+    driver: bridge
