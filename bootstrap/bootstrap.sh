@@ -60,6 +60,9 @@ echo "==> estrutura e redes"
 mkdir -p /opt/platform/{stacks,scripts,releases,state,secrets,data/artifacts,data/backups}
 chmod 700 /opt/platform/secrets
 chown -R deploy:deploy /opt/platform/stacks /opt/platform/scripts /opt/platform/releases
-for n in public internal; do docker network inspect "$n" >/dev/null 2>&1 || docker network create "$n"; done
+# public: borda e saida para a internet; internal: so conteiner com conteiner, SEM saida (igual a central): quem fala com a
+# internet entra tambem na public, e o rt-gateway so sai pelo proxy SP (rede rt_canais_egress + RT-PROXY-SP)
+docker network inspect public >/dev/null 2>&1 || docker network create public
+docker network inspect internal >/dev/null 2>&1 || docker network create --internal internal
 
 echo "==> bootstrap concluido"
