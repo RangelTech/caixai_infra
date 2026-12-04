@@ -1,0 +1,40 @@
+# Roteador de IA (9Router multitenant, repo RangelTech/luar_ai_gateway) so do Caixai: cada empresa tem seu tenant.
+# Sem rota publica (painel: ssh -L 20128:<ip do conteiner>:20128). Dados (SQLite) em /opt/platform/data/llm-gateway.
+name: llm-gateway
+services:
+  llm-gateway:
+    image: ${LLM_GATEWAY_IMAGE:?imagem definida pelo scripts/deploy.sh a partir de releases/llm-gateway.lock}
+    container_name: llm-gateway
+    restart: unless-stopped
+    env_file: /opt/platform/secrets/llm-gateway.env
+    environment:
+      DATA_DIR: /app/data
+      PORT: "20128"
+      HOSTNAME: 0.0.0.0
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      MT_STRICT: "1"
+    volumes:
+      - /opt/platform/data/llm-gateway:/app/data
+    cap_drop: [ALL]
+    # O entrypoint ajusta o dono do volume e faz o drop final para `node`.
+    # Sem estas tres capabilities ele falha antes de iniciar (su-exec:setgroups).
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:20128/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [internal, public]   # public so para saida aos provedores (sem porta publicada nem rota)
+    labels: [rt.service=llm-gateway, rt.layer=B, traefik.enable=false]
+networks:
+  internal:
+    external: true
+  public:
+    external: true

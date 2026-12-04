@@ -1,0 +1,22 @@
+# Borda da VM do Caixai: Traefik com certificado Let's Encrypt (desafio HTTP). Unica porta publica: 80/443.
+# Rotas: labels dos conteineres (rede `public`) + arquivos em /opt/platform/data/traefik-dynamic.
+# Aplicar: scripts/apply-stack.sh edge (workflow stack.yml).
+name: edge
+services:
+  traefik:
+    image: traefik:v3.7.9
+    container_name: traefik
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic.yml:/etc/traefik/dynamic.d/00-main.yml:ro
+      - /opt/platform/data/traefik:/letsencrypt
+    networks: [public]
+    mem_limit: 512m
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    labels: [rt.service=traefik, rt.layer=A]
+networks:
+  public:
+    external: true

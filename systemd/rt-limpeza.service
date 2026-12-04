@@ -1,0 +1,8 @@
+[Unit]
+Description=Ciclo de vida de imagens e artefatos (so a versao atual; a anterior vive 24 h)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/platform/scripts/limpeza.sh
+Nice=10
+IOSchedulingClass=idle

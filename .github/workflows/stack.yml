@@ -1,0 +1,55 @@
+name: Stack
+# Aplica uma stack de infraestrutura na VM do Caixai (edge, banco, rt-canais base). Imagens de produto (caixai, rt-gateway,
+# llm-gateway) NAO passam por aqui: usam o deploy.yml (release + lock + healthcheck + rollback).
+on:
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: "Stack"
+        type: choice
+        options: [edge, banco, rt-canais, sistema]
+      servicos:
+        description: "Servicos da stack (vazio = todos)"
+        required: false
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: stack-${{ inputs.stack }}
+  cancel-in-progress: false
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: SSH (chave so deste repo, host fixado)
+        env:
+          KEY: ${{ secrets.VM_SSH_PRIVATE_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          cp host/known_hosts ~/.ssh/known_hosts
+      - name: Enviar e aplicar
+        env:
+          STACK: ${{ inputs.stack }}
+          SERVICOS: ${{ inputs.servicos }}
+          H: ${{ secrets.VM_HOST }}
+          U: ${{ secrets.VM_DEPLOY_USER }}
+        run: |
+          echo "$SERVICOS" | grep -Eq '^[a-z0-9 -]*$'
+          SSH="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          rsync -az -e "$SSH" scripts/ "$U@$H:/tmp/caixai-scripts/"
+          rsync -az -e "$SSH" systemd/ "$U@$H:/tmp/caixai-systemd/"
+          if [ "$STACK" = sistema ]; then
+            # timers e unidades do host (limpeza, backup, firewalls); nao mexe em conteiner
+            $SSH "$U@$H" "sudo -n sh -c 'cp -r /tmp/caixai-scripts/. /opt/platform/scripts/ && chmod +x /opt/platform/scripts/*.sh /opt/platform/scripts/proxy-sp/*.sh && install -m 644 /tmp/caixai-systemd/* /etc/systemd/system/ && systemctl daemon-reload && for u in rt-limpeza.timer rt-backup.timer rt-firewall-banco.service rt-proxy-sp.service; do systemctl enable --now \$u; done && systemctl list-timers --no-pager | grep rt-'"
+            exit 0
+          fi
+          rsync -az --exclude .release.env -e "$SSH" "stacks/$STACK/" "$U@$H:/tmp/caixai-stack-$STACK/"
+          $SSH "$U@$H" "sudo -n sh -c 'cp -r /tmp/caixai-scripts/. /opt/platform/scripts/ && chmod +x /opt/platform/scripts/*.sh && mkdir -p /opt/platform/stacks/$STACK && cp -r /tmp/caixai-stack-$STACK/. /opt/platform/stacks/$STACK/'"
+          if [ "$STACK" = rt-canais ]; then
+            $SSH "$U@$H" "sudo -n sh -c 'cd /opt/platform/stacks/rt-canais && bash scripts/prepare-host.sh && bash scripts/render-configs.sh'"
+            SERVICOS="${SERVICOS:-matrix-postgres synapse mautrix-whatsapp mautrix-meta mautrix-instagram}"
+          fi
+          $SSH "$U@$H" "sudo -n /opt/platform/scripts/apply-stack.sh $STACK $SERVICOS"

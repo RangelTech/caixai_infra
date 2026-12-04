@@ -1,0 +1,14 @@
+[Unit]
+Description=Caixai: saida do WhatsApp/Meta so pelo proxy SP
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 20
+Environment=PROXY_SP_REDES=rt_canais_egress
+ExecStart=/bin/bash /opt/platform/scripts/proxy-sp/aplicar-firewall.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

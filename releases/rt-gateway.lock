@@ -1,0 +1,17 @@
+service=rt-gateway
+stack=rt-canais
+compose_service=rt-gateway
+image_only=
+layer=B
+repo=RangelTech/rt-canais
+version=v0.1.5
+commit=cb2072b
+artifact_url=https://github.com/RangelTech/rt-canais/releases/download/v0.1.5/image.tar.gz
+artifact_sha256=42a37bd8a8b692f0074ea7eff29b4f38ec2685bfca37dd74ea7bfeaa632675f4
+image_id=sha256:5e5a65e2bd31e3834d8cd515a1db5ed3dc04c8af14ea4238bd752f295f8962b4
+manifest_version=1
+pre_deploy_service=
+healthcheck_timeout=60
+env_required=DATABASE_URL,CHANNELS_GATEWAY_TOKEN,ENCRYPTION_KEY
+previous_version=0.1.4
+previous_image_id=sha256:49dff3fc51da97a58a04f909c5f40c5a2777375ffde4aa2918c867f1c46ba829

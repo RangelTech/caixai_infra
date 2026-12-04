@@ -1,0 +1,60 @@
+# Caixai (spec 67) na VM propria caixai-prod (spec 84). Imagem por release do repo RangelTech/caixai (deploy.yml, service=caixai).
+# Banco: Postgres desta VM (stack banco, banco `caixai`). Canais pelo rt-gateway desta VM (stack rt-canais), roteador de IA pelo
+# llm-gateway desta VM (stack llm-gateway), todos na rede `internal`. A IA da casa (qwen.rangeltech.net) segue na GPU.
+# Segredos em /opt/platform/secrets/caixai.env (PG_URL aponta para postgres:5432 desta VM).
+name: caixai
+services:
+  web:
+    image: ${CAIXAI_IMAGE:?imagem definida pelo scripts/deploy.sh a partir de releases/caixai.lock}
+    container_name: caixai
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    env_file:
+      - /opt/platform/secrets/caixai.env
+      - /opt/platform/secrets/rt-admin.env   # login do painel interno caixai-painel (igual aos outros produtos)
+    environment:
+      CAIXAI_PORTA: "8080"
+      CAIXAI_URL_PUBLICA: https://caixai.rangeltech.net
+      CAIXAI_CANAIS_URL: http://rt-gateway:8100
+      CAIXAI_IA_URL: https://qwen.rangeltech.net/v1   # rt-geral com chamada de função (o Hermes não repassa ferramentas de fora)
+      CAIXAI_IA_MODELO: rt-geral
+      CAIXAI_COBRANCA: "1"
+      # loja online (spec 67 §29): endereço público da loja. Até o certificado coringa *.loja.rangeltech.net (DNS-01) entrar,
+      # a loja abre pelo caminho; depois: https://{apelido}.loja.rangeltech.net
+      CAIXAI_LOJA_URL: "https://caixai.rangeltech.net/#/loja/{apelido}"
+      CAIXAI_DOWNLOADS: /app/downloads   # instaladores do app (servidos em /baixar/)
+      # servidor exclusivo (spec 74): a imagem de cada versao (caixai-vX.Y.Z.tar.gz) e baixada daqui pelo servidor do
+      # cliente, com a chave de instalacao dele; credenciais da Contabo e CAIXAI_EXCLUSIVO_* ficam no caixai.env
+      CAIXAI_ARTEFATOS: /app/artefatos
+      CAIXAI_EXCLUSIVO_BACKUPS: /app/exclusivos   # backup diario das maquinas exclusivas (spec 80); entra no restic da VPS
+    volumes:
+      - /opt/platform/data/caixai/downloads:/app/downloads:ro
+      - /opt/platform/data/artifacts:/app/artefatos:ro
+      - /opt/platform/data/caixai/exclusivos:/app/exclusivos
+    mem_limit: 6g
+    cpus: 6
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/v1/saude').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    networks: [public, internal]
+    labels:
+      - rt.service=caixai
+      - rt.layer=B
+      - traefik.enable=true
+      - traefik.docker.network=public
+      - traefik.http.services.caixai.loadbalancer.server.port=8080
+      - traefik.http.routers.caixai.rule=Host(`caixai.rangeltech.net`) || Host(`caixai-painel.rangeltech.net`)
+      - traefik.http.routers.caixai.entrypoints=websecure
+      - traefik.http.routers.caixai.tls.certresolver=letsencrypt
+      - traefik.http.routers.caixai.service=caixai
+networks:
+  public:
+    external: true
+  internal:
+    external: true

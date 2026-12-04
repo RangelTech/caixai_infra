@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Aplica uma stack de infraestrutura (edge, banco, rt-canais base) NA VM do Caixai, a partir de /opt/platform/stacks/<nome>/.
+# Servicos com imagem por release (caixai, rt-gateway, llm-gateway) sobem pelo deploy.sh, nao por aqui.
+# Uso (root): apply-stack.sh <nome> [servico...]   Nunca usa --remove-orphans, down nem prune. Valida o compose antes.
+# Com backup.sh ja rodando (timer), exige backup com menos de 24 h (RT_SEM_BACKUP=1 so na primeira subida).
+set -euo pipefail
+. "$(dirname "$0")/lib.sh"
+rt_guard_host
+NAME="${1:?stack}"; shift || true
+DIR="/opt/platform/stacks/$NAME"
+[ -f "$DIR/compose.yml" ] || { echo "sem $DIR/compose.yml" >&2; exit 1; }
+last="/opt/platform/data/backups/last_ok.json"
+if [ "${RT_SEM_BACKUP:-0}" != 1 ] && [ -f "$last" ]; then
+  age=$(( $(date +%s) - $(date -d "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["finished_at"])' "$last")" +%s) ))
+  [ "$age" -lt 86400 ] || { echo "ultimo backup tem mais de 24h: rode backup.sh antes" >&2; exit 3; }
+fi
+cd "$DIR"
+ENVF=(); for f in versions.env .release.env; do [ -f "$f" ] && ENVF+=(--env-file "$f"); done
+docker compose -p "$NAME" -f compose.yml "${ENVF[@]}" config -q
+docker compose -p "$NAME" -f compose.yml "${ENVF[@]}" up -d --no-build "$@"
+docker compose -p "$NAME" -f compose.yml "${ENVF[@]}" ps

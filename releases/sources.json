@@ -1,0 +1,32 @@
+{
+  "_doc": "Fontes das releases implantadas na VM do Caixai (caixai-prod). O deploy.yml busca a release na hora.",
+  "sources": [
+    {
+      "service": "llm-gateway",
+      "repo": "RangelTech/luar_ai_gateway",
+      "stack": "llm-gateway",
+      "compose_service": "llm-gateway",
+      "layer": "B",
+      "manifest_asset": "release-manifest.llm-gateway.json",
+      "aliases": [
+        "LucasRangelSSouza/9router-multitenant"
+      ]
+    },
+    {
+      "service": "rt-gateway",
+      "repo": "RangelTech/rt-canais",
+      "stack": "rt-canais",
+      "compose_service": "rt-gateway",
+      "layer": "B",
+      "manifest_asset": "release-manifest.json"
+    },
+    {
+      "service": "caixai",
+      "repo": "RangelTech/caixai",
+      "stack": "caixai",
+      "compose_service": "web",
+      "layer": "B",
+      "manifest_asset": "release-manifest.json"
+    }
+  ]
+}

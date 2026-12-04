@@ -1,0 +1,50 @@
+# Banco do Caixai: Postgres 16 so desta VM (banco `caixai`, donos `caixai` e papel do RLS `caixai_app`).
+# Porta 5432 publicada SO para a VPS central (painel unico le a visao painel.usuarios com painel_leitura): o filtro e a
+# cadeia CAIXAI-BANCO no DOCKER-USER (scripts/firewall-banco.sh, unidade rt-firewall-banco). TLS obrigatorio para quem vem de fora. Dados em /opt/platform/data/postgres. Senha do superusuario em secrets/banco.env.
+# Backup: scripts/backup.sh faz pg_dump -Fc diario antes do restic.
+name: banco
+services:
+  postgres:
+    image: postgres:16.11-bookworm
+    container_name: postgres
+    restart: unless-stopped
+    env_file: /opt/platform/secrets/banco.env   # POSTGRES_PASSWORD (superusuario postgres)
+    command:
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/etc/postgres-tls/server.crt
+      - -c
+      - ssl_key_file=/etc/postgres-tls/server.key
+      - -c
+      - hba_file=/etc/postgres-tls/pg_hba.conf
+      - -c
+      - shared_buffers=4GB
+      - -c
+      - effective_cache_size=16GB
+      - -c
+      - maintenance_work_mem=1GB
+      - -c
+      - work_mem=32MB
+      - -c
+      - max_connections=200
+    volumes:
+      - /opt/platform/data/postgres:/var/lib/postgresql/data
+      - /opt/platform/data/postgres-tls:/etc/postgres-tls:ro
+    ports: ["0.0.0.0:5432:5432"]   # so IPv4 (o filtro e iptables)
+    shm_size: 1g
+    networks:
+      internal:
+        aliases: [postgres]
+    mem_limit: 12g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    labels: [rt.service=postgres, rt.layer=A]
+networks:
+  internal:
+    external: true

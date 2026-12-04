@@ -1,0 +1,163 @@
+name: Deploy
+# VM do Caixai (caixai-prod). Mesmo molde do vps_rt_infra: release buscada NA HORA, artefato verificado, healthcheck e rollback.
+# Unico caminho de deploy. A release e buscada NA HORA (scripts/resolve_release.py), validada, e so entao o artefato e baixado/validado NA VPS
+# (scripts/deploy.sh), com healthcheck real e rollback automatico. Nao ha robo periodico: quem aciona este botao escolhe o servico e, se quiser, a versao.
+# Depois de um deploy bem-sucedido o releases/<servico>.lock e commitado: ele e o registro do que esta em producao (e base do rollback).
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: "Servico: caixai, rt-gateway ou llm-gateway"
+        required: true
+      version:
+        description: "Versao (ex.: v0.5.3). Vazio = a release mais recente"
+        required: false
+        default: ""
+      dry_run:
+        description: "So buscar e validar a release, sem implantar"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      service:
+        type: string
+        required: true
+      version:
+        type: string
+        required: false
+        default: ""
+      dry_run:
+        type: boolean
+        required: false
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: deploy-${{ inputs.service }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buscar a release agora e validar
+        id: rel
+        env:
+          SERVICE: ${{ inputs.service }}
+          VERSION: ${{ inputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASES_READ_TOKEN: ${{ secrets.RELEASES_READ_TOKEN }}
+        run: |
+          echo "$SERVICE" | grep -Eq '^[a-z0-9-]+$'
+          if [ -n "$VERSION" ]; then python3 scripts/resolve_release.py "$SERVICE" --version "$VERSION"; else python3 scripts/resolve_release.py "$SERVICE"; fi
+          test -f "releases/$SERVICE.lock"
+          echo "### $SERVICE: $(grep '^version=' "releases/$SERVICE.lock" | cut -d= -f2) (commit $(grep '^commit=' "releases/$SERVICE.lock" | cut -d= -f2))" >> "$GITHUB_STEP_SUMMARY"
+      - name: Parar aqui (dry_run)
+        if: ${{ inputs.dry_run }}
+        run: |
+          echo "dry_run: release buscada e validada, nada foi implantado." >> "$GITHUB_STEP_SUMMARY"
+      - name: SSH (chave so deste repo, host fixado)
+        if: ${{ !inputs.dry_run }}
+        env:
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VM_SSH_PRIVATE_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          cp host/known_hosts ~/.ssh/known_hosts
+      - name: Enviar somente os arquivos necessarios (sem --delete)
+        if: ${{ !inputs.dry_run }}
+        env:
+          SERVICE: ${{ inputs.service }}
+          VPS_HOST: ${{ secrets.VM_HOST }}
+          VPS_DEPLOY_USER: ${{ secrets.VM_DEPLOY_USER }}
+        run: |
+          SSH="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=60"
+          STACK="$(grep '^stack=' "releases/$SERVICE.lock" | cut -d= -f2)"
+          test -d "stacks/$STACK"
+          $SSH "$VPS_DEPLOY_USER@$VPS_HOST" "mkdir -p /opt/platform/releases /opt/platform/scripts /opt/platform/stacks/$STACK"
+          rsync -az -e "$SSH" "releases/$SERVICE.lock" "$VPS_DEPLOY_USER@$VPS_HOST:/opt/platform/releases/"
+          rsync -az -e "$SSH" scripts/deploy.sh scripts/lib.sh scripts/limpeza.sh scripts/apply-stack.sh "$VPS_DEPLOY_USER@$VPS_HOST:/opt/platform/scripts/"
+          rsync -az --exclude .release.env -e "$SSH" "stacks/$STACK/" "$VPS_DEPLOY_USER@$VPS_HOST:/opt/platform/stacks/$STACK/"
+      - name: Entregar o artefato de repositorio privado (a VPS baixa sem token; o deploy.sh confere o sha256)
+        if: ${{ !inputs.dry_run }}
+        env:
+          SERVICE: ${{ inputs.service }}
+          VPS_HOST: ${{ secrets.VM_HOST }}
+          VPS_DEPLOY_USER: ${{ secrets.VM_DEPLOY_USER }}
+          GH_TOKEN: ${{ secrets.RELEASES_READ_TOKEN }}
+        run: |
+          REPO="$(grep '^repo=' "releases/$SERVICE.lock" | cut -d= -f2)"
+          VER="$(grep '^version=' "releases/$SERVICE.lock" | cut -d= -f2)"
+          if [ "$(gh api "repos/$REPO" -q .private 2>/dev/null)" != "true" ]; then echo "$REPO e publico: a VPS baixa direto"; exit 0; fi
+          SSH="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=60"
+          gh release download "$VER" -R "$REPO" -p image.tar.gz -O "$RUNNER_TEMP/art.tar.gz"
+          rsync -az -e "$SSH" "$RUNNER_TEMP/art.tar.gz" "$VPS_DEPLOY_USER@$VPS_HOST:/tmp/rt-art-$SERVICE.tar.gz"
+          $SSH "$VPS_DEPLOY_USER@$VPS_HOST" "sudo -n mkdir -p /opt/platform/data/artifacts && sudo -n mv /tmp/rt-art-$SERVICE.tar.gz /opt/platform/data/artifacts/$SERVICE-$VER.tar.gz"
+          rm -f "$RUNNER_TEMP/art.tar.gz"
+      - name: Gerar os .env a partir do Infisical (spec 57, 0A.2 item 4)
+        # Fonte oficial dos segredos: Infisical (identidade SOMENTE LEITURA). Gera aqui no runner, envia e instala na VPS
+        # (root:root 600). Se o Infisical falhar, o job para ANTES do deploy e nada muda na VPS. Guarda 1 copia anterior.
+        if: ${{ !inputs.dry_run }}
+        env:
+          SERVICE: ${{ inputs.service }}
+          VPS_HOST: ${{ secrets.VM_HOST }}
+          VPS_DEPLOY_USER: ${{ secrets.VM_DEPLOY_USER }}
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_LEITURA_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_LEITURA_CLIENT_SECRET }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          STACK="$(grep '^stack=' "releases/$SERVICE.lock" | cut -d= -f2)"
+          if [ -z "$INFISICAL_CLIENT_ID" ]; then echo "sem credencial do Infisical: .env mantidos como estao"; exit 0; fi
+          umask 077
+          {
+            echo "INFISICAL_URL=https://infisical.rangeltech.net"
+            echo "INFISICAL_CLIENT_ID=$INFISICAL_CLIENT_ID"
+            echo "INFISICAL_CLIENT_SECRET=$INFISICAL_CLIENT_SECRET"
+          } > "$RUNNER_TEMP/inf.env"
+          export INFISICAL_ENV_FILE="$RUNNER_TEMP/inf.env"
+          mkdir -p "$RUNNER_TEMP/envs"
+          for f in $(grep -ohE '/opt/platform/secrets/[A-Za-z0-9_.-]+[.]env' "stacks/$STACK/compose.yml" | sort -u); do
+            b="$(basename "$f")"
+            m="$(python3 -c 'import json,sys; print(" ".join(json.load(open("scripts/infisical/mapa_envs.json")).get(sys.argv[1], [])))' "$b")"
+            if [ -z "$m" ]; then echo "sem mapa no Infisical: $b (mantido como esta)"; continue; fi
+            # shellcheck disable=SC2086
+            python3 scripts/infisical/render_env.py $m "$RUNNER_TEMP/envs/$b"
+          done
+          rm -f "$RUNNER_TEMP/inf.env"
+          if [ -z "$(ls -A "$RUNNER_TEMP/envs")" ]; then echo "nenhum .env mapeado nesta stack"; exit 0; fi
+          rsync -az -e "$SSH" "$RUNNER_TEMP/envs/" "$VPS_DEPLOY_USER@$VPS_HOST:/tmp/rt-envs-$SERVICE/"
+          rm -rf "$RUNNER_TEMP/envs"
+          $SSH "$VPS_DEPLOY_USER@$VPS_HOST" "sudo -n /bin/sh -s" <<REMOTO
+          set -e
+          mkdir -p /opt/platform/secrets/.anterior
+          chmod 700 /opt/platform/secrets/.anterior
+          for f in /tmp/rt-envs-$SERVICE/*.env; do
+            b=\$(basename "\$f")
+            if [ -f "/opt/platform/secrets/\$b" ]; then cp -p "/opt/platform/secrets/\$b" "/opt/platform/secrets/.anterior/\$b"; fi
+            install -m 600 -o root -g root "\$f" "/opt/platform/secrets/\$b"
+            echo "instalado \$b"
+          done
+          rm -rf /tmp/rt-envs-$SERVICE
+          REMOTO
+      - name: Deploy (falha o job se o healthcheck falhar)
+        if: ${{ !inputs.dry_run }}
+        env:
+          SERVICE: ${{ inputs.service }}
+          VPS_HOST: ${{ secrets.VM_HOST }}
+          VPS_DEPLOY_USER: ${{ secrets.VM_DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=60 "$VPS_DEPLOY_USER@$VPS_HOST" \
+            "sudo -n chmod +x /opt/platform/scripts/deploy.sh && sudo -n /opt/platform/scripts/deploy.sh '$SERVICE'"
+      - name: Registrar a versao implantada (lock)
+        if: ${{ !inputs.dry_run && steps.rel.outcome == 'success' }}
+        env:
+          SERVICE: ${{ inputs.service }}
+        run: |
+          git config user.name "rt-deploy"
+          git config user.email "deploy@rangeltech.net"
+          git add "releases/$SERVICE.lock"
+          git diff --cached --quiet && { echo "lock ja registrado"; exit 0; }
+          git commit -m "deploy: $SERVICE $(grep '^version=' "releases/$SERVICE.lock" | cut -d= -f2)"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 3; done
+          exit 1

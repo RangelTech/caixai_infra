@@ -1,0 +1,17 @@
+service=llm-gateway
+stack=llm-gateway
+compose_service=llm-gateway
+image_only=
+layer=B
+repo=RangelTech/luar_ai_gateway
+version=v0.5.113
+commit=7c61c0cff661745e7735b86989819bddce5af928
+artifact_url=https://github.com/RangelTech/luar_ai_gateway/releases/download/v0.5.113/llm-gateway.image.tar.gz
+artifact_sha256=c881b7038bde54672f73e5e73f1895ae6fba9d7791c54a467f144e5f71f7c473
+image_id=sha256:ef5090038e214e5d027aa704c2e74feb237fb60a8bbf1125f43bf5bcfb740da1
+manifest_version=1
+pre_deploy_service=
+healthcheck_timeout=90
+env_required=MT_ADMIN_TOKEN
+previous_version=v0.5.112
+previous_image_id=sha256:2200f96cee7dc6f29640f5f2f63d1fd08a62291fd4ac4d44e3961dfab1bcedef

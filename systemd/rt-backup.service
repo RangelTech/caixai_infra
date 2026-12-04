@@ -1,0 +1,9 @@
+[Unit]
+Description=Caixai: backup diario (restic no Google Drive)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/platform/scripts/backup.sh
+Nice=10
+IOSchedulingClass=idle

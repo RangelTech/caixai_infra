@@ -1,0 +1,22 @@
+{
+  "llm-gateway.env": [
+    "qwen",
+    "llm-gateway"
+  ],
+  "proxy-sp.env": [
+    "plataforma",
+    "proxy-sp"
+  ],
+  "rt-admin.env": [
+    "rt-produtos",
+    "_admin"
+  ],
+  "rt-canais.env": [
+    "luar",
+    "rt-canais"
+  ],
+  "rt-gateway.env": [
+    "luar",
+    "rt-gateway"
+  ]
+}

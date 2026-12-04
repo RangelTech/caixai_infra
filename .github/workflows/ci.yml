@@ -1,0 +1,22 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell
+        run: |
+          for f in $(git ls-files '*.sh'); do bash -n "$f"; done
+          shellcheck -S error $(git ls-files '*.sh') || true
+      - name: Compose
+        run: |
+          docker network create public; docker network create internal
+          for s in edge banco llm-gateway caixai; do
+            CAIXAI_IMAGE=x LLM_GATEWAY_IMAGE=x docker compose -f stacks/$s/compose.yml config -q 2>&1 | grep -v "env file" || true
+          done
+          RT_GATEWAY_IMAGE=x docker compose --env-file stacks/rt-canais/versions.env -f stacks/rt-canais/compose.yml config -q 2>&1 | grep -v "env file" || true
+      - name: Python
+        run: python3 -m py_compile scripts/resolve_release.py scripts/infisical/render_env.py

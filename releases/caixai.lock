@@ -1,0 +1,17 @@
+service=caixai
+stack=caixai
+compose_service=web
+image_only=
+layer=B
+repo=RangelTech/caixai
+version=v0.1.153
+commit=ad3eb4e
+artifact_url=https://github.com/RangelTech/caixai/releases/download/v0.1.153/image.tar.gz
+artifact_sha256=a7bc5172d0cefc44b89137113bda577ffc775f90a61b6770d12b80b6b11c99db
+image_id=sha256:93a9c6a8589c7c6926346a0db87168c0b4c668d7942739efff0c5ffaec7a7d77
+manifest_version=1
+pre_deploy_service=
+healthcheck_timeout=90
+env_required=PG_URL,CAIXAI_CHAVE_FISCAL
+previous_version=v0.1.152
+previous_image_id=sha256:d4e357219ef7a7873d576027f21f5bce54ad508b36dcb46dcd831877f7c10343
