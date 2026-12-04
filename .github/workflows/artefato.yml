@@ -1,0 +1,41 @@
+name: Artefato
+# Leva a imagem de uma release para /opt/platform/data/artifacts da VM, SEM implantar: e de la que os servidores exclusivos
+# dos clientes baixam caixai, rt-gateway e shapeai (spec 74/80). caixai e rt-gateway ja chegam pelo deploy.yml; o shapeai
+# (que roda na central) precisa deste botao a cada versao nova que os exclusivos devam receber.
+on:
+  workflow_dispatch:
+    inputs:
+      servico:
+        type: choice
+        options: [shapeai, caixai, rt-gateway]
+      version:
+        description: "Versao (ex.: v0.2.17). Vazio = a mais recente"
+        required: false
+        default: ""
+permissions:
+  contents: read
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar e enviar
+        env:
+          SVC: ${{ inputs.servico }}
+          VER: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.RELEASES_READ_TOKEN }}
+          KEY: ${{ secrets.VM_SSH_PRIVATE_KEY }}
+          H: ${{ secrets.VM_HOST }}
+          U: ${{ secrets.VM_DEPLOY_USER }}
+        run: |
+          case "$SVC" in shapeai) REPO=RangelTech/shapeai;; caixai) REPO=RangelTech/caixai;; rt-gateway) REPO=RangelTech/rt-canais;; esac
+          [ -n "$VER" ] || VER="$(gh release view -R "$REPO" --json tagName -q .tagName)"
+          echo "$VER" | grep -Eq '^v[0-9][0-9.]*$'
+          gh release download "$VER" -R "$REPO" -p image.tar.gz -O "$RUNNER_TEMP/a.tar.gz"
+          gunzip -t "$RUNNER_TEMP/a.tar.gz"
+          install -m 700 -d ~/.ssh; printf '%s\n' "$KEY" > ~/.ssh/k && chmod 600 ~/.ssh/k; cp host/known_hosts ~/.ssh/known_hosts
+          SSH="ssh -i ~/.ssh/k -o StrictHostKeyChecking=yes -o BatchMode=yes"
+          rsync -az -e "$SSH" "$RUNNER_TEMP/a.tar.gz" "$U@$H:/tmp/rt-art-$SVC.tar.gz"
+          $SSH "$U@$H" "sudo -n mv /tmp/rt-art-$SVC.tar.gz /opt/platform/data/artifacts/$SVC-$VER.tar.gz && ls -la /opt/platform/data/artifacts/ | grep $SVC"
+          echo "### $SVC $VER entregue na VM (exclusivos ja podem baixar)" >> "$GITHUB_STEP_SUMMARY"
