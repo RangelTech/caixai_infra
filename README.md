@@ -13,7 +13,6 @@ rede internal:  caixai ── postgres (stack banco, banco caixai)
                 caixai ── llm-gateway:20128 (9Router só do Caixaí, tenant por empresa)
 rede rt_canais_net (sem saída): synapse, matrix-postgres, pontes mautrix, rt-gateway
 rede rt_canais_egress: pontes e gateway; firewall RT-PROXY-SP deixa sair SÓ para o proxy SP
-porta 5432: só a VPS central (painel único lê painel.usuarios com painel_leitura, TLS)
 fora da VM: IA da casa (qwen.rangeltech.net, GPU), Infisical (segredos), Google Drive (backup)
 ```
 
@@ -45,7 +44,6 @@ deploy (`scripts/infisical/mapa_envs.json`); `caixai.env` e `banco.env` ficam s�
 | `rt-backup.timer` (03:40) | `scripts/backup.sh`: pg_dump dos dois Postgres, SQLite do llm-gateway, dados e secrets → restic no Drive (repositório `<central>-caixai`) |
 | `rt-limpeza.timer` (de hora em hora) | `scripts/limpeza.sh`: só a imagem/artefato atual; a anterior vive 24 h |
 | `rt-proxy-sp.service` | saída do WhatsApp/Meta só pelo proxy SP |
-| `rt-firewall-banco.service` | 5432 só para a VPS central |
 
 ## Acesso
 

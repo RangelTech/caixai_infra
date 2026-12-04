@@ -43,7 +43,7 @@ jobs:
           rsync -az -e "$SSH" systemd/ "$U@$H:/tmp/caixai-systemd/"
           if [ "$STACK" = sistema ]; then
             # timers e unidades do host (limpeza, backup, firewalls); nao mexe em conteiner
-            $SSH "$U@$H" "sudo -n sh -c 'cp -r /tmp/caixai-scripts/. /opt/platform/scripts/ && chmod +x /opt/platform/scripts/*.sh /opt/platform/scripts/proxy-sp/*.sh && install -m 644 /tmp/caixai-systemd/* /etc/systemd/system/ && systemctl daemon-reload && for u in rt-limpeza.timer rt-backup.timer rt-firewall-banco.service rt-proxy-sp.service; do systemctl enable --now \$u; done && systemctl list-timers --no-pager | grep rt-'"
+            $SSH "$U@$H" "sudo -n sh -c 'cp -r /tmp/caixai-scripts/. /opt/platform/scripts/ && chmod +x /opt/platform/scripts/*.sh /opt/platform/scripts/proxy-sp/*.sh && install -m 644 /tmp/caixai-systemd/* /etc/systemd/system/ && systemctl daemon-reload && for u in rt-limpeza.timer rt-backup.timer rt-proxy-sp.service; do systemctl enable --now \$u; done && systemctl list-timers --no-pager | grep rt-'"
             exit 0
           fi
           rsync -az --exclude .release.env -e "$SSH" "stacks/$STACK/" "$U@$H:/tmp/caixai-stack-$STACK/"

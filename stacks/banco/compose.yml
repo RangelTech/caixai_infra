@@ -1,6 +1,5 @@
 # Banco do Caixai: Postgres 16 so desta VM (banco `caixai`, donos `caixai` e papel do RLS `caixai_app`).
-# Porta 5432 publicada SO para a VPS central (painel unico le a visao painel.usuarios com painel_leitura): o filtro e a
-# cadeia CAIXAI-BANCO no DOCKER-USER (scripts/firewall-banco.sh, unidade rt-firewall-banco). TLS obrigatorio para quem vem de fora. Dados em /opt/platform/data/postgres. Senha do superusuario em secrets/banco.env.
+# Sem porta publicada: so a rede `internal` (o painel usado e o caixai-painel, que e o proprio Caixai). Dados em /opt/platform/data/postgres. Senha do superusuario em secrets/banco.env.
 # Backup: scripts/backup.sh faz pg_dump -Fc diario antes do restic.
 name: banco
 services:
@@ -31,12 +30,10 @@ services:
     volumes:
       - /opt/platform/data/postgres:/var/lib/postgresql/data
       - /opt/platform/data/postgres-tls:/etc/postgres-tls:ro
-    ports: ["0.0.0.0:5432:5432"]   # so IPv4 (o filtro e iptables)
     shm_size: 1g
     networks:
       internal:
         aliases: [postgres]
-      porta: {}   # a rede internal nao tem saida e Docker nao publica porta nela: esta rede so carrega a 5432
     mem_limit: 12g
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -49,6 +46,3 @@ services:
 networks:
   internal:
     external: true
-  porta:
-    name: banco_porta
-    driver: bridge
