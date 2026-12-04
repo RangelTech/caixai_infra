@@ -13,8 +13,10 @@ N="ssh -o BatchMode=yes -i $K deploy@85.208.159.123"
 banco() {
   echo "== banco"
   $C 'sudo docker exec postgres sh -c "pg_dumpall -U \$POSTGRES_USER -r"' \
-    | grep -E "^(CREATE ROLE|ALTER ROLE|GRANT) .*(caixai|painel_leitura)" | grep -vE "GRANTED BY|platform_admin" \
+    | grep -E "^(CREATE ROLE|ALTER ROLE|GRANT) .*(caixai|painel_leitura)" | sed -E 's/ GRANTED BY [a-z_]+;$/;/' \
     | $N 'sudo docker exec -i postgres psql -U postgres -q 2>&1 | grep -v "already exists" || true'
+  # o RLS faz SET ROLE caixai_app: no PG 16 o membro precisa de SET TRUE (a central grava so INHERIT)
+  $N 'sudo docker exec postgres psql -U postgres -q -c "GRANT caixai_app TO caixai WITH INHERIT TRUE, SET TRUE"'
   $N 'sudo docker exec postgres psql -U postgres -q -c "DROP DATABASE IF EXISTS caixai WITH (FORCE)" -c "CREATE DATABASE caixai OWNER caixai"'
   $C 'sudo docker exec postgres sh -c "pg_dump -U \$POSTGRES_USER -Fc caixai"' \
     | $N 'sudo docker exec -i postgres pg_restore -U postgres -d caixai --no-owner --role=caixai --exit-on-error'
