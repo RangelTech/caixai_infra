@@ -16,6 +16,11 @@ if [ "${RT_SEM_BACKUP:-0}" != 1 ] && [ -f "$last" ]; then
 fi
 cd "$DIR"
 ENVF=(); for f in versions.env .release.env; do [ -f "$f" ] && ENVF+=(--env-file "$f"); done
+# imagens que so chegam pelo deploy.sh (ex.: RT_GATEWAY_IMAGE) e ainda nao foram implantadas: marcador so para validar o
+# compose; esses servicos nao sobem por aqui (passe a lista de servicos da base)
+for v in $(grep -ohE '\$\{[A-Z0-9_]+_IMAGE:\?' compose.yml | tr -d '${:?' | sort -u); do
+  grep -qs "^$v=" versions.env .release.env || export "$v=nao-implantado"
+done
 docker compose -p "$NAME" -f compose.yml "${ENVF[@]}" config -q
 docker compose -p "$NAME" -f compose.yml "${ENVF[@]}" up -d --no-build "$@"
 docker compose -p "$NAME" -f compose.yml "${ENVF[@]}" ps
