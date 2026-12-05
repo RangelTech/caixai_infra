@@ -91,7 +91,8 @@ jobs:
           VER="$(grep '^version=' "releases/$SERVICE.lock" | cut -d= -f2)"
           if [ "$(gh api "repos/$REPO" -q .private 2>/dev/null)" != "true" ]; then echo "$REPO e publico: a VPS baixa direto"; exit 0; fi
           SSH="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=60"
-          gh release download "$VER" -R "$REPO" -p image.tar.gz -O "$RUNNER_TEMP/art.tar.gz"
+          ASSET="$(grep '^artifact_url=' "releases/$SERVICE.lock" | cut -d= -f2 | sed 's#.*/##')"   # a mesma release pode ter varias imagens (caixai e caixai-agente)
+          gh release download "$VER" -R "$REPO" -p "${ASSET:-image.tar.gz}" -O "$RUNNER_TEMP/art.tar.gz"
           rsync -az -e "$SSH" "$RUNNER_TEMP/art.tar.gz" "$VPS_DEPLOY_USER@$VPS_HOST:/tmp/rt-art-$SERVICE.tar.gz"
           $SSH "$VPS_DEPLOY_USER@$VPS_HOST" "sudo -n mkdir -p /opt/platform/data/artifacts && sudo -n mv /tmp/rt-art-$SERVICE.tar.gz /opt/platform/data/artifacts/$SERVICE-$VER.tar.gz"
           rm -f "$RUNNER_TEMP/art.tar.gz"
