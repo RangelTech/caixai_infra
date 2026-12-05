@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       service:
-        description: "Servico: caixai, rt-gateway ou llm-gateway"
+        description: "Servico: caixai, caixai-agente, rt-gateway ou llm-gateway"
         required: true
       version:
         description: "Versao (ex.: v0.5.3). Vazio = a release mais recente"

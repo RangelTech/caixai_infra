@@ -27,6 +27,14 @@
       "compose_service": "web",
       "layer": "B",
       "manifest_asset": "release-manifest.json"
+    },
+    {
+      "service": "caixai-agente",
+      "repo": "RangelTech/caixai",
+      "stack": "caixai",
+      "compose_service": "agente",
+      "layer": "B",
+      "manifest_asset": "release-manifest.agente.json"
     }
   ]
 }

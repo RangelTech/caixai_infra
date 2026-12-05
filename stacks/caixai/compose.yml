@@ -29,6 +29,9 @@ services:
       # cliente, com a chave de instalacao dele; credenciais da Contabo e CAIXAI_EXCLUSIVO_* ficam no caixai.env
       CAIXAI_ARTEFATOS: /app/artefatos
       CAIXAI_EXCLUSIVO_BACKUPS: /app/exclusivos   # backup diario das maquinas exclusivas (spec 80); entra no restic da VPS
+      # agente de IA (spec 86 §8): o token CAIXAI_AGENTE_TOKEN fica no caixai.env (o mesmo AGENTE_TOKEN do caixai-agente.env)
+      CAIXAI_AGENTE_URL: http://caixai-agente:8095
+      CAIXAI_AGENTE_MCP_URL: http://caixai:8080/v1/ia/mcp
     volumes:
       - /opt/platform/data/caixai/downloads:/app/downloads:ro
       - /opt/platform/data/artifacts:/app/artefatos:ro
@@ -53,6 +56,31 @@ services:
       - traefik.http.routers.caixai.entrypoints=websecure
       - traefik.http.routers.caixai.tls.certresolver=letsencrypt
       - traefik.http.routers.caixai.service=caixai
+  # Agente de IA (spec 86 §8): executor do harness (Claude Code). Só rede interna (sem internet): fala com o MCP do Caixaí e
+  # com o 9Router desta VM. Cada empresa roda com um usuário Unix próprio (por isso root + SETUID/SETGID/CHOWN, nada além).
+  # Mesma release do caixai (imagem caixai-agente); deploy: deploy.yml service=caixai-agente.
+  agente:
+    image: ${CAIXAI_AGENTE_IMAGE:-nao-implantado}
+    container_name: caixai-agente
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, KILL]
+    security_opt: ["no-new-privileges:true"]
+    env_file:
+      - /opt/platform/secrets/caixai-agente.env
+    environment:
+      AGENTE_MAX: "3"
+      AGENTE_TEMPO_MAX_S: "900"
+    volumes:
+      - /opt/platform/data/caixai-agente:/dados
+    mem_limit: 4g
+    cpus: 3
+    pids_limit: 512
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    networks: [internal]
+    labels:
+      - rt.service=caixai-agente
+      - rt.layer=B
 networks:
   public:
     external: true
