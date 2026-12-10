@@ -1,4 +1,8 @@
 {
+  "caixai-voz.env": [
+    "rt-produtos",
+    "caixai-voz"
+  ],
   "llm-gateway.env": [
     "qwen",
     "llm-gateway"

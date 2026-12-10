@@ -14,6 +14,10 @@ services:
     env_file:
       - /opt/platform/secrets/caixai.env
       - /opt/platform/secrets/rt-admin.env   # login do painel interno caixai-painel (igual aos outros produtos)
+      # voz ao vivo (spec 89 §9): CAIXAI_VOZ_CHAVE e CAIXAI_VOZ_URL vêm do Infisical (rt-produtos/caixai-voz) a cada deploy.
+      # A transcrição de reserva (gravação inteira) usa CAIXAI_IA_CASA_URL/CHAVE do caixai.env (llm-access, Whisper).
+      - path: /opt/platform/secrets/caixai-voz.env
+        required: false
     environment:
       CAIXAI_PORTA: "8080"
       CAIXAI_URL_PUBLICA: https://caixai.rangeltech.net
