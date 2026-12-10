@@ -18,6 +18,9 @@ services:
       # A transcrição de reserva (gravação inteira) usa CAIXAI_IA_CASA_URL/CHAVE do caixai.env (llm-access, Whisper).
       - path: /opt/platform/secrets/caixai-voz.env
         required: false
+      # gerador de horário escolar (spec 91): token do serviço interno (Infisical rt-produtos/caixai-horario)
+      - path: /opt/platform/secrets/caixai-horario.env
+        required: false
     environment:
       CAIXAI_PORTA: "8080"
       CAIXAI_URL_PUBLICA: https://caixai.rangeltech.net
@@ -25,6 +28,7 @@ services:
       CAIXAI_IA_URL: https://qwen.rangeltech.net/v1   # rt-geral com chamada de função (o Hermes não repassa ferramentas de fora)
       CAIXAI_IA_MODELO: rt-geral
       CAIXAI_COBRANCA: "1"
+      CAIXAI_HORARIO_URL: http://caixai-horario:8090   # serviço apartado, só na rede internal
       # loja online (spec 67 §29): endereço público da loja. Até o certificado coringa *.loja.rangeltech.net (DNS-01) entrar,
       # a loja abre pelo caminho; depois: https://{apelido}.loja.rangeltech.net
       CAIXAI_LOJA_URL: "https://caixai.rangeltech.net/#/loja/{apelido}"
@@ -85,6 +89,37 @@ services:
     networks: [internal, public]
     labels:
       - rt.service=caixai-agente
+      - rt.layer=B
+  horario:
+    # gerador de horário escolar (spec 91 §4): OR-Tools CP-SAT; só a API chama (rede internal, sem porta pública)
+    image: ${CAIXAI_HORARIO_IMAGE:-nao-implantado}
+    container_name: caixai-horario
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    env_file:
+      - path: /opt/platform/secrets/caixai-horario.env
+        required: false
+    environment:
+      HORARIO_PORTA: "8090"
+      HORARIO_SIMULTANEOS: "2"
+      HORARIO_TRABALHADORES: "4"
+      HORARIO_TEMPO_MAX_S: "120"
+    mem_limit: 2g
+    cpus: 4
+    pids_limit: 256
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8090/saude',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks: [internal]
+    labels:
+      - rt.service=caixai-horario
       - rt.layer=B
 networks:
   public:

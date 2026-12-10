@@ -23,6 +23,7 @@ fora da VM: IA da casa (qwen.rangeltech.net, GPU), Infisical (segredos), Google 
 | caixai | `deploy.yml` service=caixai | release do RangelTech/caixai |
 | rt-gateway | `deploy.yml` service=rt-gateway | release do RangelTech/rt-canais |
 | llm-gateway | `deploy.yml` service=llm-gateway | release do RangelTech/luar_ai_gateway |
+| caixai-horario | `deploy.yml` service=caixai-horario | release do RangelTech/caixai (gerador de horário escolar, rede internal) |
 | traefik | `stack.yml` stack=edge | `stacks/edge` |
 | postgres | `stack.yml` stack=banco | `stacks/banco` |
 | synapse, pontes, matrix-postgres | `stack.yml` stack=rt-canais | `stacks/rt-canais` (versions.env fixa tag+digest) |

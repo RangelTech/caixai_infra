@@ -35,6 +35,14 @@
       "compose_service": "agente",
       "layer": "B",
       "manifest_asset": "release-manifest.agente.json"
+    },
+    {
+      "service": "caixai-horario",
+      "repo": "RangelTech/caixai",
+      "stack": "caixai",
+      "compose_service": "horario",
+      "layer": "B",
+      "manifest_asset": "release-manifest.horario.json"
     }
   ]
 }

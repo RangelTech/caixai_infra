@@ -1,4 +1,8 @@
 {
+  "caixai-horario.env": [
+    "rt-produtos",
+    "caixai-horario"
+  ],
   "caixai-voz.env": [
     "rt-produtos",
     "caixai-voz"
