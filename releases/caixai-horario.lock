@@ -1,0 +1,17 @@
+service=caixai-horario
+stack=caixai
+compose_service=horario
+image_only=
+layer=B
+repo=RangelTech/caixai
+version=v0.1.164
+commit=fc0461b
+artifact_url=https://github.com/RangelTech/caixai/releases/download/v0.1.164/horario-image.tar.gz
+artifact_sha256=c6b2ea9b394fcada691ede4f2857bfb6942e3335222a03ffd9c294eca4908b4a
+image_id=sha256:f19849eb4ce9a41978fd0d5c5fcbdb1a4be262d108852f3f058c9ed5f95cd195
+manifest_version=1
+pre_deploy_service=
+healthcheck_timeout=60
+env_required=HORARIO_TOKEN
+previous_version=
+previous_image_id=
