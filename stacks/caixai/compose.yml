@@ -27,7 +27,9 @@ services:
         required: false
     environment:
       CAIXAI_PORTA: "8080"
-      CAIXAI_URL_PUBLICA: https://caixai.rangeltech.net
+      CAIXAI_URL_PUBLICA: https://gesthor.rangeltech.net
+      # retorno do OAuth do Mercado Pago: o endereço cadastrado no app do MP continua o antigo
+      CAIXAI_MP_RETORNO_BASE: https://caixai.rangeltech.net
       CAIXAI_CANAIS_URL: http://rt-gateway:8100
       CAIXAI_IA_URL: https://qwen.rangeltech.net/v1   # rt-geral com chamada de função (o Hermes não repassa ferramentas de fora)
       CAIXAI_IA_MODELO: rt-geral
@@ -35,7 +37,7 @@ services:
       CAIXAI_HORARIO_URL: http://caixai-horario:8090   # serviço apartado, só na rede internal
       # loja online (spec 67 §29): endereço público da loja. Até o certificado coringa *.loja.rangeltech.net (DNS-01) entrar,
       # a loja abre pelo caminho; depois: https://{apelido}.loja.rangeltech.net
-      CAIXAI_LOJA_URL: "https://caixai.rangeltech.net/#/loja/{apelido}"
+      CAIXAI_LOJA_URL: "https://gesthor.rangeltech.net/#/loja/{apelido}"
       CAIXAI_DOWNLOADS: /app/downloads   # instaladores do app (servidos em /baixar/)
       # servidor exclusivo (spec 74): a imagem de cada versao (caixai-vX.Y.Z.tar.gz) e baixada daqui pelo servidor do
       # cliente, com a chave de instalacao dele; credenciais da Contabo e CAIXAI_EXCLUSIVO_* ficam no caixai.env
@@ -64,7 +66,7 @@ services:
       - traefik.enable=true
       - traefik.docker.network=public
       - traefik.http.services.caixai.loadbalancer.server.port=8080
-      - traefik.http.routers.caixai.rule=Host(`caixai.rangeltech.net`) || Host(`caixai-painel.rangeltech.net`)
+      - traefik.http.routers.caixai.rule=Host(`gesthor.rangeltech.net`) || Host(`caixai.rangeltech.net`) || Host(`caixai-painel.rangeltech.net`)
       - traefik.http.routers.caixai.entrypoints=websecure
       - traefik.http.routers.caixai.tls.certresolver=letsencrypt
       - traefik.http.routers.caixai.service=caixai
