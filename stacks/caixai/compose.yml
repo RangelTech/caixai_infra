@@ -21,6 +21,10 @@ services:
       # gerador de horário escolar (spec 91): token do serviço interno (Infisical rt-produtos/caixai-horario)
       - path: /opt/platform/secrets/caixai-horario.env
         required: false
+      # selo dos contratos (spec 92 §4.3): e-CNPJ A1 da Rangel Tech em base64 + senha (Infisical rt-produtos/caixai-selo).
+      # Sem ele, contrato de empresa sem A1 próprio sai sem selo PAdES (as evidências e a verificação continuam).
+      - path: /opt/platform/secrets/caixai-selo.env
+        required: false
     environment:
       CAIXAI_PORTA: "8080"
       CAIXAI_URL_PUBLICA: https://caixai.rangeltech.net

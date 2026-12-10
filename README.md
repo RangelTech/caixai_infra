@@ -35,7 +35,7 @@ gh workflow run stack.yml  -R RangelTech/caixai_infra -f stack=edge
 ```
 
 `deploy.sh`: baixa o artefato, confere sha256 e image id, sobe, espera o healthcheck e volta a versão anterior se falhar.
-Segredos: `rt-gateway.env`, `rt-canais.env`, `llm-gateway.env`, `proxy-sp.env`, `rt-admin.env`, `caixai-voz.env` (voz ao vivo) vêm do Infisical na hora do
+Segredos: `rt-gateway.env`, `rt-canais.env`, `llm-gateway.env`, `proxy-sp.env`, `rt-admin.env`, `caixai-voz.env` (voz ao vivo), `caixai-selo.env` (selo dos contratos) vêm do Infisical na hora do
 deploy (`scripts/infisical/mapa_envs.json`); `caixai.env` e `banco.env` ficam só na VM (`/opt/platform/secrets`, root 600).
 
 ## Rotinas do host

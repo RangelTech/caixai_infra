@@ -3,6 +3,10 @@
     "rt-produtos",
     "caixai-horario"
   ],
+  "caixai-selo.env": [
+    "rt-produtos",
+    "caixai-selo"
+  ],
   "caixai-voz.env": [
     "rt-produtos",
     "caixai-voz"
