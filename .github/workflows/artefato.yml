@@ -7,7 +7,7 @@ on:
     inputs:
       servico:
         type: choice
-        options: [shapeai, caixai, rt-gateway]
+        options: [shapeai, caixai, rt-gateway, caixai-agente]
       version:
         description: "Versao (ex.: v0.2.17). Vazio = a mais recente"
         required: false
@@ -29,10 +29,11 @@ jobs:
           H: ${{ secrets.VM_HOST }}
           U: ${{ secrets.VM_DEPLOY_USER }}
         run: |
-          case "$SVC" in shapeai) REPO=RangelTech/shapeai;; caixai) REPO=RangelTech/caixai;; rt-gateway) REPO=RangelTech/rt-canais;; esac
+          ARQ=image.tar.gz
+          case "$SVC" in shapeai) REPO=RangelTech/shapeai;; caixai) REPO=RangelTech/caixai;; rt-gateway) REPO=RangelTech/rt-canais;; caixai-agente) REPO=RangelTech/caixai; ARQ=agente-image.tar.gz;; esac
           [ -n "$VER" ] || VER="$(gh release view -R "$REPO" --json tagName -q .tagName)"
           echo "$VER" | grep -Eq '^v[0-9][0-9.]*$'
-          gh release download "$VER" -R "$REPO" -p image.tar.gz -O "$RUNNER_TEMP/a.tar.gz"
+          gh release download "$VER" -R "$REPO" -p "$ARQ" -O "$RUNNER_TEMP/a.tar.gz"
           gunzip -t "$RUNNER_TEMP/a.tar.gz"
           install -m 700 -d ~/.ssh; printf '%s\n' "$KEY" > ~/.ssh/k && chmod 600 ~/.ssh/k; cp host/known_hosts ~/.ssh/known_hosts
           SSH="ssh -i ~/.ssh/k -o StrictHostKeyChecking=yes -o BatchMode=yes"
