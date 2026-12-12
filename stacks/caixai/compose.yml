@@ -46,6 +46,8 @@ services:
       # agente de IA (spec 86 §8): o token CAIXAI_AGENTE_TOKEN fica no caixai.env (o mesmo AGENTE_TOKEN do caixai-agente.env)
       CAIXAI_AGENTE_URL: http://caixai-agente:8095
       CAIXAI_AGENTE_MCP_URL: http://caixai:8080/v1/ia/mcp
+      # carimbo do tempo RFC 3161 no selo PAdES dos contratos (spec 92, nível B-T); TSA pública e gratuita, só recebe o hash
+      CAIXAI_TSA_URL: http://timestamp.digicert.com
     volumes:
       - /opt/platform/data/caixai/downloads:/app/downloads:ro
       - /opt/platform/data/artifacts:/app/artefatos:ro
