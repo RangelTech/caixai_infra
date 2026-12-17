@@ -6,3 +6,24 @@ http:
         stsIncludeSubdomains: true
         contentTypeNosniff: true
         referrerPolicy: strict-origin-when-cross-origin
+    cerebro-ia-ip:
+      ipAllowList:
+        sourceRange: ["66.94.101.153/32"]
+    cerebro-ia-prefixo:
+      stripPrefix:
+        prefixes: ["/rt-cerebro-ia"]
+  # Spec 110 (Cérebro Pro): o llm-access da VPS RT (66.94.101.153) fala com o Claude pelo 9Router desta VM, combos
+  # sb-agente/sb-forte (tenant Rangel Tech Demonstração, chave cerebro-pro). Só esse IP, só as rotas de modelo.
+  routers:
+    cerebro-ia:
+      rule: "Host(`gesthor.rangeltech.net`) && (Path(`/rt-cerebro-ia/v1/messages`) || Path(`/rt-cerebro-ia/v1/messages/count_tokens`) || PathPrefix(`/rt-cerebro-ia/v1/models`))"
+      entryPoints: [websecure]
+      tls: { certResolver: letsencrypt }
+      middlewares: [cerebro-ia-ip, cerebro-ia-prefixo]
+      service: cerebro-ia
+      priority: 1000
+  services:
+    cerebro-ia:
+      loadBalancer:
+        servers:
+          - url: "http://llm-gateway:20128"
